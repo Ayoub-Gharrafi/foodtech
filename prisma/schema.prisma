@@ -33,7 +33,7 @@ generator client {
 
 // The connection URL is configured in prisma.config.ts (Prisma 7+).
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
 }
 
 // ───────────────────────────── Phase 1 — Users & sessions ─────────────────────────────
@@ -45,14 +45,14 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
+  id           String   @id @default(uuid()) @db.Char(36)
   name         String   @db.VarChar(100)
   email        String   @unique @db.VarChar(254)
   phone        String?  @db.VarChar(30)
   passwordHash String   @map("password_hash")
   role         Role     @default(CUSTOMER)
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   sessions        Session[]
   cart            Cart?
@@ -73,14 +73,14 @@ model User {
 // does not expose usable session tokens. Logging out deletes the row, which
 // revokes the session immediately.
 model Session {
-  id         String   @id @default(uuid()) @db.Uuid
+  id         String   @id @default(uuid()) @db.Char(36)
   tokenHash  String   @unique @map("token_hash") @db.VarChar(64)
-  userId     String   @map("user_id") @db.Uuid
-  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  userId     String   @map("user_id") @db.Char(36)
+  expiresAt  DateTime @map("expires_at") @db.DateTime(3)
   userAgent  String?  @map("user_agent") @db.VarChar(512)
   ipAddress  String?  @map("ip_address") @db.VarChar(64)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  lastUsedAt DateTime @default(now()) @map("last_used_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  lastUsedAt DateTime @default(now()) @map("last_used_at") @db.DateTime(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -92,7 +92,7 @@ model Session {
 // ───────────────────────────── Phase 2 — Ingredients & nutrition ─────────────────────────────
 
 model IngredientCategory {
-  id            String   @id @default(uuid()) @db.Uuid
+  id            String   @id @default(uuid()) @db.Char(36)
   name          String   @unique @db.VarChar(60)
   slug          String   @unique @db.VarChar(80)
   description   String?  @db.VarChar(300)
@@ -102,8 +102,8 @@ model IngredientCategory {
   minSelections Int      @default(0) @map("min_selections")
   maxSelections Int?     @map("max_selections")
   isActive      Boolean  @default(true) @map("is_active")
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt     DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   ingredients Ingredient[]
 
@@ -112,8 +112,8 @@ model IngredientCategory {
 
 // Price and nutrition are per portion (described by servingLabel, e.g. "100 g").
 model Ingredient {
-  id           String   @id @default(uuid()) @db.Uuid
-  categoryId   String   @map("category_id") @db.Uuid
+  id           String   @id @default(uuid()) @db.Char(36)
+  categoryId   String   @map("category_id") @db.Char(36)
   name         String   @db.VarChar(80)
   slug         String   @unique @db.VarChar(100)
   description  String?  @db.VarChar(300)
@@ -127,8 +127,8 @@ model Ingredient {
   isActive     Boolean  @default(true) @map("is_active") // admin: listed on the menu
   isAvailable  Boolean  @default(true) @map("is_available") // kitchen: can be served today
   sortOrder    Int      @default(0) @map("sort_order")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   category             IngredientCategory    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   mealIngredients      MealIngredient[]
@@ -144,7 +144,7 @@ model Ingredient {
 // ───────────────────────────── Phase 3 — Menu ─────────────────────────────
 
 model Meal {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String   @id @default(uuid()) @db.Char(36)
   name        String   @db.VarChar(100)
   slug        String   @unique @db.VarChar(120)
   description String?  @db.VarChar(500)
@@ -152,8 +152,8 @@ model Meal {
   isActive    Boolean  @default(true) @map("is_active")
   isFeatured  Boolean  @default(false) @map("is_featured")
   sortOrder   Int      @default(0) @map("sort_order")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   ingredients MealIngredient[]
   cartItems   CartItem[]
@@ -163,8 +163,8 @@ model Meal {
 }
 
 model MealIngredient {
-  mealId       String @map("meal_id") @db.Uuid
-  ingredientId String @map("ingredient_id") @db.Uuid
+  mealId       String @map("meal_id") @db.Char(36)
+  ingredientId String @map("ingredient_id") @db.Char(36)
   quantity     Int    @default(1)
 
   meal       Meal       @relation(fields: [mealId], references: [id], onDelete: Cascade)
@@ -180,10 +180,10 @@ model MealIngredient {
 // Cart prices are never stored: they are recalculated from the current
 // catalog every time the cart is read and again at checkout.
 model Cart {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @unique @map("user_id") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id        String   @id @default(uuid()) @db.Char(36)
+  userId    String   @unique @map("user_id") @db.Char(36)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   items CartItem[]
@@ -192,14 +192,14 @@ model Cart {
 }
 
 model CartItem {
-  id        String   @id @default(uuid()) @db.Uuid
-  cartId    String   @map("cart_id") @db.Uuid
-  mealId    String?  @map("meal_id") @db.Uuid // set when based on a menu meal
+  id        String   @id @default(uuid()) @db.Char(36)
+  cartId    String   @map("cart_id") @db.Char(36)
+  mealId    String?  @map("meal_id") @db.Char(36) // set when based on a menu meal
   name      String   @db.VarChar(100)
   quantity  Int      @default(1)
   notes     String?  @db.VarChar(300)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   cart        Cart                 @relation(fields: [cartId], references: [id], onDelete: Cascade)
   meal        Meal?                @relation(fields: [mealId], references: [id], onDelete: SetNull)
@@ -210,8 +210,8 @@ model CartItem {
 }
 
 model CartItemIngredient {
-  cartItemId   String @map("cart_item_id") @db.Uuid
-  ingredientId String @map("ingredient_id") @db.Uuid
+  cartItemId   String @map("cart_item_id") @db.Char(36)
+  ingredientId String @map("ingredient_id") @db.Char(36)
   quantity     Int
 
   cartItem   CartItem   @relation(fields: [cartItemId], references: [id], onDelete: Cascade)
@@ -237,9 +237,9 @@ enum PaymentMethod {
 }
 
 model Order {
-  id            String        @id @default(uuid()) @db.Uuid
+  id            String        @id @default(uuid()) @db.Char(36)
   orderNumber   Int           @unique @default(autoincrement()) @map("order_number")
-  userId        String        @map("user_id") @db.Uuid
+  userId        String        @map("user_id") @db.Char(36)
   status        OrderStatus   @default(PENDING)
   paymentMethod PaymentMethod @default(PAY_ON_PICKUP) @map("payment_method")
   currency      String        @db.VarChar(3)
@@ -251,8 +251,8 @@ model Order {
   totalCarbs    Float         @map("total_carbs")
   totalFat      Float         @map("total_fat")
   notes         String?       @db.VarChar(500)
-  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.DateTime(3)
 
   user          User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
   items         OrderItem[]
@@ -267,9 +267,9 @@ model Order {
 
 // Per-unit price and macros are snapshotted at checkout.
 model OrderItem {
-  id             String   @id @default(uuid()) @db.Uuid
-  orderId        String   @map("order_id") @db.Uuid
-  mealId         String?  @map("meal_id") @db.Uuid
+  id             String   @id @default(uuid()) @db.Char(36)
+  orderId        String   @map("order_id") @db.Char(36)
+  mealId         String?  @map("meal_id") @db.Char(36)
   name           String   @db.VarChar(100)
   quantity       Int
   unitPriceCents Int      @map("unit_price_cents")
@@ -279,7 +279,7 @@ model OrderItem {
   carbs          Float
   fat            Float
   notes          String?  @db.VarChar(300)
-  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
   order       Order                 @relation(fields: [orderId], references: [id], onDelete: Cascade)
   meal        Meal?                 @relation(fields: [mealId], references: [id], onDelete: SetNull)
@@ -291,9 +291,9 @@ model OrderItem {
 }
 
 model OrderItemIngredient {
-  id             String  @id @default(uuid()) @db.Uuid
-  orderItemId    String  @map("order_item_id") @db.Uuid
-  ingredientId   String? @map("ingredient_id") @db.Uuid
+  id             String  @id @default(uuid()) @db.Char(36)
+  orderItemId    String  @map("order_item_id") @db.Char(36)
+  ingredientId   String? @map("ingredient_id") @db.Char(36)
   name           String  @db.VarChar(80)
   quantity       Int
   unitPriceCents Int     @map("unit_price_cents")
@@ -311,13 +311,13 @@ model OrderItemIngredient {
 }
 
 model OrderStatusHistory {
-  id          String       @id @default(uuid()) @db.Uuid
-  orderId     String       @map("order_id") @db.Uuid
+  id          String       @id @default(uuid()) @db.Char(36)
+  orderId     String       @map("order_id") @db.Char(36)
   fromStatus  OrderStatus? @map("from_status")
   toStatus    OrderStatus  @map("to_status")
-  changedById String?      @map("changed_by_id") @db.Uuid
+  changedById String?      @map("changed_by_id") @db.Char(36)
   note        String?      @db.VarChar(300)
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.DateTime(3)
 
   order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
   changedBy User? @relation(fields: [changedById], references: [id], onDelete: SetNull)
@@ -333,7 +333,7 @@ model RestaurantSettings {
   currency          String   @default("MAD") @db.VarChar(3)
   taxRateBps        Int      @default(0) @map("tax_rate_bps") // basis points: 1000 = 10%
   isAcceptingOrders Boolean  @default(true) @map("is_accepting_orders")
-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   @@map("restaurant_settings")
 }
@@ -348,14 +348,14 @@ enum NotificationType {
 }
 
 model Notification {
-  id        String           @id @default(uuid()) @db.Uuid
-  userId    String           @map("user_id") @db.Uuid
+  id        String           @id @default(uuid()) @db.Char(36)
+  userId    String           @map("user_id") @db.Char(36)
   type      NotificationType
   title     String           @db.VarChar(120)
   body      String           @db.VarChar(500)
   data      Json?
-  readAt    DateTime?        @map("read_at") @db.Timestamptz(3)
-  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt    DateTime?        @map("read_at") @db.DateTime(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.DateTime(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -367,11 +367,11 @@ model Notification {
 // ───────────────────────────── Phase 8 — Saved meals ─────────────────────────────
 
 model SavedMeal {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
+  id        String   @id @default(uuid()) @db.Char(36)
+  userId    String   @map("user_id") @db.Char(36)
   name      String   @db.VarChar(100)
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   user        User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   ingredients SavedMealIngredient[]
@@ -381,8 +381,8 @@ model SavedMeal {
 }
 
 model SavedMealIngredient {
-  savedMealId  String @map("saved_meal_id") @db.Uuid
-  ingredientId String @map("ingredient_id") @db.Uuid
+  savedMealId  String @map("saved_meal_id") @db.Char(36)
+  ingredientId String @map("ingredient_id") @db.Char(36)
   quantity     Int
 
   savedMeal  SavedMeal  @relation(fields: [savedMealId], references: [id], onDelete: Cascade)
@@ -398,13 +398,13 @@ model SavedMealIngredient {
 // Stock is counted in portions. Ingredients without a row (or with
 // trackStock = false) are treated as unlimited.
 model Inventory {
-  id                String   @id @default(uuid()) @db.Uuid
-  ingredientId      String   @unique @map("ingredient_id") @db.Uuid
+  id                String   @id @default(uuid()) @db.Char(36)
+  ingredientId      String   @unique @map("ingredient_id") @db.Char(36)
   quantityAvailable Int      @default(0) @map("quantity_available")
   lowStockThreshold Int      @default(10) @map("low_stock_threshold")
   trackStock        Boolean  @default(true) @map("track_stock")
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt         DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
   ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
 
@@ -419,12 +419,12 @@ enum KitchenSessionStatus {
 }
 
 model KitchenSession {
-  id          String               @id @default(uuid()) @db.Uuid
-  startedById String?              @map("started_by_id") @db.Uuid
+  id          String               @id @default(uuid()) @db.Char(36)
+  startedById String?              @map("started_by_id") @db.Char(36)
   title       String               @default("Kitchen live") @db.VarChar(100)
   status      KitchenSessionStatus @default(LIVE)
-  startedAt   DateTime             @default(now()) @map("started_at") @db.Timestamptz(3)
-  endedAt     DateTime?            @map("ended_at") @db.Timestamptz(3)
+  startedAt   DateTime             @default(now()) @map("started_at") @db.DateTime(3)
+  endedAt     DateTime?            @map("ended_at") @db.DateTime(3)
 
   startedBy User?               @relation(fields: [startedById], references: [id], onDelete: SetNull)
   tokens    CameraAccessToken[]
@@ -435,15 +435,15 @@ model KitchenSession {
 
 // Short-lived viewer tokens. Only the SHA-256 hash is stored.
 model CameraAccessToken {
-  id               String    @id @default(uuid()) @db.Uuid
+  id               String    @id @default(uuid()) @db.Char(36)
   tokenHash        String    @unique @map("token_hash") @db.VarChar(64)
-  userId           String    @map("user_id") @db.Uuid
-  orderId          String?   @map("order_id") @db.Uuid
-  kitchenSessionId String    @map("kitchen_session_id") @db.Uuid
-  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
-  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
-  lastUsedAt       DateTime? @map("last_used_at") @db.Timestamptz(3)
-  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  userId           String    @map("user_id") @db.Char(36)
+  orderId          String?   @map("order_id") @db.Char(36)
+  kitchenSessionId String    @map("kitchen_session_id") @db.Char(36)
+  expiresAt        DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt        DateTime? @map("revoked_at") @db.DateTime(3)
+  lastUsedAt       DateTime? @map("last_used_at") @db.DateTime(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime(3)
 
   user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   order          Order?         @relation(fields: [orderId], references: [id], onDelete: SetNull)
@@ -458,14 +458,14 @@ model CameraAccessToken {
 // ───────────────────────────── Phase 11 — Audit logs ─────────────────────────────
 
 model AuditLog {
-  id         String   @id @default(uuid()) @db.Uuid
-  actorId    String?  @map("actor_id") @db.Uuid
+  id         String   @id @default(uuid()) @db.Char(36)
+  actorId    String?  @map("actor_id") @db.Char(36)
   action     String   @db.VarChar(80)
   entityType String   @map("entity_type") @db.VarChar(50)
   entityId   String?  @map("entity_id") @db.VarChar(64)
   metadata   Json?
   ipAddress  String?  @map("ip_address") @db.VarChar(64)
-  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
   actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
 

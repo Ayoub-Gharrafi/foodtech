@@ -1,13 +1,26 @@
-import { PrismaPg } from '@prisma/adapter-pg';
+import { PrismaMariaDb } from '@prisma/adapter-mariadb';
 import { PrismaClient } from '../generated/prisma/client';
 
 /**
- * Creates a Prisma client backed by the `pg` driver adapter.
+ * Creates a Prisma client backed by the MariaDB/MySQL driver adapter.
  * Used by the API server (utils/prisma.ts) and by prisma/seed.ts.
+ *
+ * DATABASE_URL format: mysql://USER:PASSWORD@HOST:3306/DATABASE
  */
 export function createPrismaClient(connectionString: string) {
+  const url = new URL(connectionString);
   return new PrismaClient({
-    adapter: new PrismaPg({ connectionString }),
+    adapter: new PrismaMariaDb({
+      host: url.hostname,
+      port: url.port ? Number(url.port) : 3306,
+      user: decodeURIComponent(url.username),
+      password: decodeURIComponent(url.password),
+      database: decodeURIComponent(url.pathname.replace(/^\//, '')),
+      connectionLimit: Number(process.env.DB_CONNECTION_LIMIT ?? 5),
+      // MySQL users created for "localhost" on shared hosting may still need
+      // the newer auth plugin; allow fetching the server's RSA key.
+      allowPublicKeyRetrieval: true,
+    }),
     log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
   });
 }

@@ -238,7 +238,7 @@ async function seedCatalog() {
 }
 
 async function main() {
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PRODUCTION_SEED !== '1') {
     throw new Error('Refusing to seed development data when NODE_ENV=production.');
   }
   const defaultPassword = await seedUsers();

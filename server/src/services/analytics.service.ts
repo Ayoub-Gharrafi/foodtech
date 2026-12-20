@@ -23,14 +23,15 @@ export const analyticsService = {
         prisma.order.groupBy({ by: ['status'], where: { createdAt: { gte: since } }, _count: { _all: true } }),
         prisma.user.count({ where: { role: 'CUSTOMER', createdAt: { gte: since } } }),
         // Parameterized raw SQL (tagged template) for per-day buckets.
-        prisma.$queryRaw<{ day: Date; orders: bigint; revenue: bigint | null }[]>`
-          SELECT date_trunc('day', created_at AT TIME ZONE 'UTC') AS day,
+        // created_at is stored in UTC, so DATE_FORMAT gives the UTC day.
+        prisma.$queryRaw<{ day: string; orders: bigint | number; revenue: bigint | number | string | null }[]>`
+          SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS day,
                  COUNT(*) AS orders,
                  SUM(total_cents) AS revenue
           FROM orders
           WHERE created_at >= ${since}
-            AND status::text <> ALL (${['CANCELLED', 'REJECTED']}::text[])
-          GROUP BY 1 ORDER BY 1`,
+            AND status NOT IN ('CANCELLED', 'REJECTED')
+          GROUP BY day ORDER BY day`,
         prisma.orderItem.groupBy({
           by: ['mealId', 'name'],
           where: { mealId: { not: null }, order: revenueWhere },
@@ -38,29 +39,29 @@ export const analyticsService = {
           orderBy: { _sum: { quantity: 'desc' } },
           take: 5,
         }),
-        prisma.$queryRaw<{ ingredient_id: string | null; name: string; portions: bigint }[]>`
+        prisma.$queryRaw<{ ingredient_id: string | null; name: string; portions: bigint | number | string }[]>`
           SELECT oii.ingredient_id, oii.name, SUM(oii.quantity * oi.quantity) AS portions
           FROM order_item_ingredients oii
           JOIN order_items oi ON oi.id = oii.order_item_id
           JOIN orders o ON o.id = oi.order_id
           WHERE o.created_at >= ${since}
-            AND o.status::text <> ALL (${['CANCELLED', 'REJECTED']}::text[])
+            AND o.status NOT IN ('CANCELLED', 'REJECTED')
           GROUP BY oii.ingredient_id, oii.name
           ORDER BY portions DESC
           LIMIT 8`,
-        prisma.$queryRaw<{ custom: bigint | null; menu: bigint | null }[]>`
+        prisma.$queryRaw<{ custom: bigint | number | string | null; menu: bigint | number | string | null }[]>`
           SELECT SUM(CASE WHEN oi.meal_id IS NULL THEN oi.quantity ELSE 0 END) AS custom,
                  SUM(CASE WHEN oi.meal_id IS NOT NULL THEN oi.quantity ELSE 0 END) AS menu
           FROM order_items oi JOIN orders o ON o.id = oi.order_id
           WHERE o.created_at >= ${since}
-            AND o.status::text <> ALL (${['CANCELLED', 'REJECTED']}::text[])`,
+            AND o.status NOT IN ('CANCELLED', 'REJECTED')`,
       ]);
 
     const ordersByStatus = Object.fromEntries(ORDER_STATUSES.map((s) => [s, 0])) as Record<OrderStatus, number>;
     for (const row of byStatus) ordersByStatus[row.status] = row._count._all;
 
     // Fill every day in the range, including days without orders.
-    const byDay = new Map(daily.map((d) => [d.day.toISOString().slice(0, 10), d]));
+    const byDay = new Map(daily.map((d) => [String(d.day).slice(0, 10), d]));
     const series = Array.from({ length: days }, (_, i) => {
       const date = new Date(since.getTime() + i * DAY).toISOString().slice(0, 10);
       const hit = byDay.get(date);

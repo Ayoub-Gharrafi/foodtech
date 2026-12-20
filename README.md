@@ -28,8 +28,8 @@ the price, calories, protein, carbs and fat update in real time. Orders go strai
 | --- | --- |
 | Frontend | React 19, TypeScript, Vite 7, Tailwind CSS 4, React Router 7, socket.io-client |
 | Backend | Node.js, Express 5, TypeScript, Socket.IO 4 (same port as the API) |
-| Database | PostgreSQL + Prisma ORM 7 (`pg` driver adapter, no native query engine) |
-| Auth | Server-side sessions in PostgreSQL, opaque token in a signed HTTP-only cookie; sockets use the same cookie |
+| Database | MySQL / MariaDB + Prisma ORM 7 (`mariadb` driver adapter, no native query engine) |
+| Auth | Server-side sessions in MySQL, opaque token in a signed HTTP-only cookie; sockets use the same cookie |
 | Passwords | Argon2id |
 | Validation | Zod 4. Schemas **and** price/macro/rule logic live in `shared/` and are used by client and server. |
 | Security | Helmet (CSP), CORS allow-list, rate limits, parameterized queries, audit log |
@@ -81,7 +81,7 @@ Copy `.env.example` to `.env` in the project root.
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `DATABASE_URL` | yes | `postgresql://USER:PASSWORD@HOST:5432/DB?schema=public` |
+| `DATABASE_URL` | yes | `mysql://USER:PASSWORD@HOST:3306/DB` |
 | `SESSION_SECRET` | yes | ≥ 32 random characters; signs the session cookie |
 | `NODE_ENV` | no | `development` (default), `production`, `test` |
 | `PORT` | no | API + Socket.IO port, default `4000` |
@@ -99,7 +99,7 @@ Generate a secret: `node -e "console.log(require('crypto').randomBytes(48).toStr
 
 ## Getting started
 
-**Requirements:** Node.js 20.19+ (or 22.12+), npm 10+, PostgreSQL 14+.
+**Requirements:** Node.js 20.19+ (or 22.12+), npm 10+, MySQL 8+ or MariaDB 10.6+.
 
 ```bash
 npm install
@@ -128,6 +128,10 @@ CREATE DATABASE foodtech OWNER foodtech;
 - Nutrition values are typical published figures and are approximate. Review them before production.
 
 ### Production
+
+**Hostinger (Node.js web app):** build command `npm run build`, entry file `scripts/hostinger-start.mjs`. The entry file applies migrations on start, seeds an empty database once when `ALLOW_PRODUCTION_SEED=1` (accounts get the password in `SEED_DEV_PASSWORD`), then starts the server. Set `NODE_ENV=production`, `TRUST_PROXY=1`, `SESSION_SECRET`, `CLIENT_ORIGIN=https://your-domain` and `DATABASE_URL`.
+
+**Anywhere else:**
 
 ```bash
 npm run build && npm run db:deploy && NODE_ENV=production npm start
