@@ -17,6 +17,10 @@ export function createPrismaClient(connectionString: string) {
       password: decodeURIComponent(url.password),
       database: decodeURIComponent(url.pathname.replace(/^\//, '')),
       connectionLimit: Number(process.env.DB_CONNECTION_LIMIT ?? 5),
+      // Shared MySQL servers drop idle connections; close ours first and
+      // keep none open while idle.
+      idleTimeout: 20,
+      minimumIdle: 0,
       // MySQL users created for "localhost" on shared hosting may still need
       // the newer auth plugin; allow fetching the server's RSA key.
       allowPublicKeyRetrieval: true,
