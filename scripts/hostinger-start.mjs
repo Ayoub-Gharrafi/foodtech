@@ -103,7 +103,7 @@ if (process.env.DATABASE_URL) {
       const [{ n }] = await conn.query('SELECT COUNT(*) AS n FROM users');
       if (Number(n) === 0) {
         console.log('🌱 Empty database: running the seed once.');
-        execFileSync(path.join(root, 'node_modules', '.bin', 'tsx'), ['prisma/seed.ts'], {
+        execFileSync(process.execPath, [path.join(root, 'server', 'dist', 'seed.js')], {
           stdio: 'inherit',
           cwd: root,
           env: process.env,

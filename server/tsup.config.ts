@@ -1,7 +1,8 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  // seed.js lets the production start script seed without tsx.
+  entry: { index: 'src/index.ts', seed: '../prisma/seed.ts' },
   format: ['esm'],
   platform: 'node',
   target: 'node20',
