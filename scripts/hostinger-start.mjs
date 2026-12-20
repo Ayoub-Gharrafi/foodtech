@@ -5,14 +5,14 @@
  * 1. Applies pending migrations from prisma/migrations directly with the
  *    MariaDB driver, recording them in `_prisma_migrations` the same way
  *    `prisma migrate deploy` does (no Prisma CLI or engine binary needed).
- * 2. Runs the production bootstrap: loads the starter catalog if missing and
+ * 2. Starts the API server (it also serves the built React app).
+ * 3. Then runs the production bootstrap: loads the starter catalog if missing and
  *    creates the first admin from ADMIN_EMAIL / ADMIN_PASSWORD (only while no
  *    admin exists). Idempotent, so it runs on every start.
- * 3. Starts the API server, which also serves the built React app.
  *
  * Set the hosting entry file to: scripts/hostinger-start.mjs
  */
-import { execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -99,23 +99,6 @@ if (process.env.DATABASE_URL) {
   try {
     conn = await mariadb.createConnection(connectionOptions(process.env.DATABASE_URL));
     await migrate(conn);
-    // Production-safe bootstrap (prisma/bootstrap.ts): starter catalog if
-    // missing, and the first admin from ADMIN_EMAIL / ADMIN_PASSWORD.
-    await conn.end().catch(() => {});
-    conn = undefined;
-    execFileSync(process.execPath, [path.join(root, 'server', 'dist', 'bootstrap.js')], {
-      stdio: 'inherit',
-      cwd: root,
-      env: process.env,
-    });
-    // Optional: also upsert the example accounts (dev seed) on every start.
-    if (process.env.ALLOW_PRODUCTION_SEED === '1') {
-      execFileSync(process.execPath, [path.join(root, 'server', 'dist', 'seed.js')], {
-        stdio: 'inherit',
-        cwd: root,
-        env: process.env,
-      });
-    }
   } catch (err) {
     console.error('⚠️  Database setup failed:', err?.message ?? err);
   } finally {
@@ -124,3 +107,21 @@ if (process.env.DATABASE_URL) {
 }
 
 await import(path.join(root, 'server', 'dist', 'index.js'));
+
+// After the server is listening: production-safe bootstrap (starter catalog if
+// missing, first admin from ADMIN_EMAIL / ADMIN_PASSWORD), and optionally the
+// example accounts. Runs in the background so startup stays fast.
+function runScript(file) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [path.join(root, 'server', 'dist', file)], { stdio: 'inherit', cwd: root, env: process.env });
+    child.on('exit', resolve);
+    child.on('error', (err) => {
+      console.error(`⚠️  ${file} failed:`, err.message);
+      resolve(1);
+    });
+  });
+}
+if (process.env.DATABASE_URL) {
+  await runScript('bootstrap.js');
+  if (process.env.ALLOW_PRODUCTION_SEED === '1') await runScript('seed.js');
+}
