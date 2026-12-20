@@ -5,9 +5,9 @@
  * 1. Applies pending migrations from prisma/migrations directly with the
  *    MariaDB driver, recording them in `_prisma_migrations` the same way
  *    `prisma migrate deploy` does (no Prisma CLI or engine binary needed).
- * 2. If ALLOW_PRODUCTION_SEED=1 and the database has no users yet, runs the
- *    seed once (starter catalog + one account per role, password from
- *    SEED_DEV_PASSWORD). Later restarts never re-seed.
+ * 2. Runs the production bootstrap: loads the starter catalog if missing and
+ *    creates the first admin from ADMIN_EMAIL / ADMIN_PASSWORD (only while no
+ *    admin exists). Idempotent, so it runs on every start.
  * 3. Starts the API server, which also serves the built React app.
  *
  * Set the hosting entry file to: scripts/hostinger-start.mjs
@@ -99,16 +99,22 @@ if (process.env.DATABASE_URL) {
   try {
     conn = await mariadb.createConnection(connectionOptions(process.env.DATABASE_URL));
     await migrate(conn);
+    // Production-safe bootstrap (prisma/bootstrap.ts): starter catalog if
+    // missing, and the first admin from ADMIN_EMAIL / ADMIN_PASSWORD.
+    await conn.end().catch(() => {});
+    conn = undefined;
+    execFileSync(process.execPath, [path.join(root, 'server', 'dist', 'bootstrap.js')], {
+      stdio: 'inherit',
+      cwd: root,
+      env: process.env,
+    });
+    // Optional: also upsert the example accounts (dev seed) on every start.
     if (process.env.ALLOW_PRODUCTION_SEED === '1') {
-      const [{ n }] = await conn.query('SELECT COUNT(*) AS n FROM users');
-      if (Number(n) === 0) {
-        console.log('🌱 Empty database: running the seed once.');
-        execFileSync(process.execPath, [path.join(root, 'server', 'dist', 'seed.js')], {
-          stdio: 'inherit',
-          cwd: root,
-          env: process.env,
-        });
-      }
+      execFileSync(process.execPath, [path.join(root, 'server', 'dist', 'seed.js')], {
+        stdio: 'inherit',
+        cwd: root,
+        env: process.env,
+      });
     }
   } catch (err) {
     console.error('⚠️  Database setup failed:', err?.message ?? err);
